@@ -116,8 +116,7 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
     <main className="cli" style={brandStyle(R.color)}>
       <header className="top">
         <div className="topbar">
-          <span className="logo">{(R.name || 'R')[0].toUpperCase()}</span>
-          <span className="brand"><b>{R.name}</b><small>Mesa {mesa} · Menú digital</small></span>
+          <span className="brand"><b>{R.name}</b><small>Mesa {mesa}</small></span>
           {['menu', 'revisar', 'pedidos', 'cuenta'].includes(step) && (
             <button className={'call' + (calling ? ' on' : '')} onClick={() => { mesaAccion(calling ? 'cancelar' : 'llamar'); say(calling ? 'Llamada cancelada' : 'Listo, tu mesero ya viene'); }}>{calling ? 'Mesero en camino' : 'Llamar mesero'}</button>
           )}
@@ -132,13 +131,13 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
       <div className="body">
         {step === 'oferta' && (
           <div className="center">
-            <div className="gift">
-              <svg viewBox="0 0 120 100" width="110" height="92" aria-hidden="true" style={{ display: 'block', margin: '0 auto 8px' }}><rect x="18" y="42" width="84" height="52" rx="8" fill="currentColor" opacity=".95" /><rect x="12" y="30" width="96" height="18" rx="6" fill="currentColor" /><rect x="54" y="30" width="12" height="64" fill="var(--acc)" opacity=".85" /><path d="M60 30c-6-14-26-18-26-6 0 8 16 8 26 6zM60 30c6-14 26-18 26-6 0 8-16 8-26 6z" fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="round" /></svg>
-              <div className="small" style={{ opacity: .9, fontWeight: 600 }}>Un regalo antes de pedir</div>
+            <div className="coupon">
+              <div className="cp-top"><span>{R.name}</span><span>Cupón de bienvenida</span></div>
               <h2>{R.offer || 'Entrada gratis'}</h2>
-              <p style={{ margin: 0, opacity: .9 }}>en tu próxima visita. Solo déjanos tus datos.</p>
+              <p>en tu próxima visita</p>
+              <div className="cp-foot">Déjanos tu nombre y WhatsApp y te lo guardamos.</div>
             </div>
-            <button className="pri" onClick={() => setStep('registro')}>Sí, lo quiero</button>
+            <button className="pri" onClick={() => setStep('registro')}>Quiero mi cupón</button>
             <button className="lnk mut" style={{ margin: '0 auto', minHeight: 44, fontWeight: 600 }} onClick={() => setStep('menu')}>Ahora no, ver el menú</button>
           </div>
         )}
@@ -163,8 +162,9 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
         {step === 'codigo' && me && (
           <div className="center">
             <h2 style={{ fontSize: 24 }}>Tu regalo está listo, {first}</h2>
-            <div className="ticket" style={{ textAlign: 'center' }}>
-              <b style={{ fontSize: 20 }}>{R.offer}</b><div className="mut small">en tu próxima visita</div>
+            <div className="coupon">
+              <div className="cp-top"><span>{R.name}</span><span>Cupón</span></div>
+              <b style={{ fontSize: 22 }}>{R.offer}</b><div className="mut small">en tu próxima visita</div>
               <div className="mut small" style={{ marginTop: 12 }}>Tu código</div><div className="code">{me.code}</div>
               <b>Válido hasta el {fdate(me.expires_at)}</b>
             </div>
@@ -178,28 +178,26 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
             <div className="chat" ref={chatRef}>
               {chat.map((m, i) => m.r === 'u' ? <div key={i} className="bub u">{m.t}</div> : (
                 <div key={i} className="bub a">{m.t}{(m.ids || []).map((id) => menu.find((x) => x.id === id)).filter(Boolean).map((it) => (
-                  <div key={it.id} className="it" style={{ border: 0, padding: '8px 0 0' }}><div className="info"><b>{it.n}</b><span className="d">{money(it.p)}</span></div>{stepper(it)}</div>
+                  <div key={it.id} className="it rec"><div className="info"><div className="line"><b>{it.n}</b><span className="lead" /><span className="pr">{money(it.p)}</span></div></div>{stepper(it)}</div>
                 ))}</div>))}
               {busy && <div className="bub a">Revisando el menú…</div>}
             </div>
           ) : (
-            <div className="card welcome">
-              <b style={{ fontSize: 17 }}>Pregúntale al menú</b>
-              <span className="mut small">Te dice qué lleva cada platillo y te recomienda. Toca un nombre para ver su ficha.</span>
+            <div className="hint">
+              <p>Toca el nombre de un platillo para ver qué lleva, o pregúntale al mesero digital abajo.</p>
               <div className="sugs">{['¿Qué me recomiendas?', '¿Qué no tiene gluten?', 'Algo para compartir', '¿Qué pica?'].map((s) => <button key={s} onClick={() => ask(s)}>{s}</button>)}</div>
             </div>
           )}
           {cats.map((c, ci) => (
             <section key={c}>
-              <h3 className="cat" id={'cat' + ci}>{c}{visible.find((m) => m.cat === c)?.guisado && <span className="mut small" style={{ fontWeight: 600 }}> · para elegir en tu platillo</span>}</h3>
+              <h3 className="cat" id={'cat' + ci}><span>{c}</span></h3>{visible.find((m) => m.cat === c)?.guisado && <p className="catnote">Para elegir dentro de tu quesadilla, taco, sope o gordita.</p>}
               {visible.filter((m) => m.cat === c).map((m) => (
                 <div key={m.id} className="it">
                   <div className="info">
-                    <button className="lnk" onClick={() => setOpen(open === m.id ? null : m.id)} aria-expanded={open === m.id}><b>{m.n}</b></button>
-                    {tagsOf(m).length > 0 && <div>{tagsOf(m).map((t) => <span key={t} className="tag">{t}</span>)}</div>}
+                    <div className="line"><button className="lnk" onClick={() => setOpen(open === m.id ? null : m.id)} aria-expanded={open === m.id}><b>{m.n}</b></button>{!m.guisado && <><span className="lead" /><span className="pr">{money(m.p)}</span></>}</div>
                     {m.d && <span className="d">{m.d}</span>}
+                    {tagsOf(m).length > 0 && <span className="tg">{tagsOf(m).join(' · ')}</span>}
                   </div>
-                  {!m.guisado && <span className="pr">{money(m.p)}</span>}
                   {stepper(m)}
                   {open === m.id && ficha(m)}
                 </div>

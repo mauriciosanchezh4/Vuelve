@@ -25,7 +25,7 @@ export default function Owner({ slug, onAuthLost }) {
   if (!d) return <p className="wrap mut">Cargando…</p>;
   const R = d.restaurant;
   return (
-    <div className="staff" style={brandStyle(R.color)}>
+    <div className="staff owner" style={brandStyle(R.color)}>
       <div className="shead noprint"><h1>{R.name} · Panel</h1><a href={`/${slug}/cocina`}>Cocina</a><a href={`/${slug}/mesero`}>Meseros</a></div>
       <div className="wrap">
         <div className="tabs noprint">{[['clientes', 'Clientes'], ['resenas', 'Reseñas'], ['menu', 'Menú y fichas'], ['whatsapp', 'WhatsApp'], ['qr', 'QR de mesas'], ['ajustes', 'Ajustes']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
