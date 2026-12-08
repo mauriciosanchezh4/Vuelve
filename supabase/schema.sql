@@ -15,8 +15,8 @@ create table if not exists restaurants (
   coupon_days int not null default 14,
   google_review_url text default '',
   templates jsonb not null default '{}'::jsonb,
-  pin_staff text not null,   -- hash
-  pin_owner text not null,   -- hash
+  pin_staff text,   -- hash; lo crea el dueño la primera vez
+  pin_owner text,   -- hash
   created_at timestamptz not null default now()
 );
 

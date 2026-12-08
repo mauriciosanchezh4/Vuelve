@@ -1,5 +1,7 @@
 import { db, json, bad, getRestaurant, publicRestaurant, getMenu, resolveItem, genCode, hasSession, setSession, hashPin, rateLimit } from '@/lib/server';
 import { askMenu, menuFromPhoto } from '@/lib/ai';
+import { localAnswer } from '@/lib/shared';
+import { SEEDS } from '@/lib/seeds';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -21,6 +23,7 @@ export async function GET(req, { params }) {
   const url = new URL(req.url);
 
   if (path === 'menu') return json({ restaurant: publicRestaurant(r), menu: await getMenu(r.id) });
+  if (path === 'pin-estado') return json({ ownerSet: !!r.pin_owner, staffSet: !!r.pin_staff });
 
   if (path === 'mis-pedidos') {
     const ids = (url.searchParams.get('ids') || '').split(',').filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 30);
@@ -60,9 +63,25 @@ export async function POST(req, { params }) {
   try { b = await req.json(); } catch {}
 
   // ---------- Públicas (cliente en la mesa) ----------
+  if (path === 'configurar') {
+    // Primera vez: el dueño crea sus PIN (solo si aún no existen).
+    if (r.pin_owner) return bad('Los PIN ya están configurados', 409);
+    const po = String(b.pin_owner || ''), ps = String(b.pin_staff || '');
+    if (!/^\d{4,8}$/.test(po) || !/^\d{4,8}$/.test(ps) || po === ps) return bad('Usa PIN de 4 a 8 números, distintos entre sí');
+    await db().from('restaurants').update({ pin_owner: hashPin(po), pin_staff: hashPin(ps) }).eq('id', r.id).is('pin_owner', null);
+    const seed = SEEDS[slug];
+    if (seed) {
+      const { count } = await db().from('menu_items').select('id', { count: 'exact', head: true }).eq('restaurant_id', r.id);
+      if (!count) await db().from('menu_items').insert(seed.map((m, i) => { const { id, orden, ...data } = m; return { restaurant_id: r.id, id, sort: i, data }; }));
+    }
+    await setSession(slug, 'owner');
+    return json({ ok: true });
+  }
+
   if (path === 'login') {
     if (!rateLimit(req, 'login', 8)) return bad('Demasiados intentos, espera un minuto', 429);
     const role = b.role === 'owner' ? 'owner' : 'staff';
+    if (!r.pin_owner) return bad('El dueño todavía no crea los PIN', 409);
     const ok = hashPin(b.pin) === (role === 'owner' ? r.pin_owner : r.pin_staff) || (role === 'staff' && hashPin(b.pin) === r.pin_owner);
     if (!ok) return bad('PIN incorrecto', 401);
     await setSession(slug, role);
@@ -129,11 +148,12 @@ export async function POST(req, { params }) {
 
   if (path === 'preguntar') {
     if (!rateLimit(req, 'ask', 12)) return bad('Muchas preguntas seguidas, espera un momento', 429);
-    if (!process.env.ANTHROPIC_API_KEY) return bad('IA no configurada', 503);
+    const menu = await getMenu(r.id);
+    const cart = Array.isArray(b.cart) ? b.cart.slice(0, 30) : [];
+    if (!process.env.ANTHROPIC_API_KEY) return json(localAnswer(menu, clean(b.q, 500), cart));
     try {
-      const menu = await getMenu(r.id);
-      return json(await askMenu({ restaurant: r, menu, question: clean(b.q, 500), history: Array.isArray(b.history) ? b.history : [], cart: Array.isArray(b.cart) ? b.cart.slice(0, 30) : [] }));
-    } catch (e) { return bad('La IA no respondió, intenta de nuevo', 502); }
+      return json(await askMenu({ restaurant: r, menu, question: clean(b.q, 500), history: Array.isArray(b.history) ? b.history : [], cart }));
+    } catch (e) { return json(localAnswer(menu, clean(b.q, 500), cart)); }
   }
 
   // ---------- Personal (cocina / meseros) ----------
