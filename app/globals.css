@@ -46,7 +46,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .fi{flex-basis:100%;display:grid;gap:4px;padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px}
 .welcome{display:grid;gap:10px}.sugs{display:flex;gap:6px;flex-wrap:wrap}
 .sugs button{min-height:36px;padding:0 12px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-size:14px}
-.chat{display:flex;flex-direction:column;gap:8px}
+.chat{display:flex;flex-direction:column;gap:8px;scroll-margin-top:130px}
 .bub{padding:10px 12px;border-radius:18px;max-width:88%;font-size:15px}
 .bub.u{align-self:flex-end;background:var(--acc);color:var(--onacc);border-bottom-right-radius:6px}
 .bub.a{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:6px}
