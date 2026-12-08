@@ -68,7 +68,7 @@ export default function Board({ slug, mode, onAuthLost }) {
   const bills = tables.filter((t) => t.bill_at).sort((a, b) => new Date(a.bill_at) - new Date(b.bill_at));
   const mesaEst = (n) => { const t = data.tables.find((x) => x.table_no === n); if (t?.calling_at) return ['llama', 'Llama']; if (t?.bill_at) return ['cuenta', 'Pide cuenta']; const ps = data.orders.filter((o) => o.table_no === n && o.status !== 'entregado'); if (ps.some((o) => o.status === 'listo')) return ['listo', 'Listo']; if (ps.some((o) => o.status === 'nuevo')) return ['nuevo', 'Nuevo']; if (ps.length) return ['cocina', 'En cocina']; return ['', 'Libre']; };
 
-  const Card = ({ o }) => {
+  const card = (o) => {
     const done = o.items.filter((i) => i.ok).length, all = done === o.items.length;
     const ref = o.status === 'listo' ? (o.times?.listo || o.created_at) : o.created_at, m = mins(ref);
     const age = o.status === 'listo' ? (m >= 5 ? 2 : m >= 2 ? 1 : 0) : (m >= 20 ? 2 : m >= 10 ? 1 : 0);
@@ -119,10 +119,10 @@ export default function Board({ slug, mode, onAuthLost }) {
           {mode === 'cocina' && Object.keys(todo).length > 0 && <div className="prep"><b>Por preparar:</b>{Object.entries(todo).sort((a, b) => b[1] - a[1]).map(([n, q]) => <span key={n}>{q}× {n}</span>)}</div>}
           {kf === 'todos' && (mode === 'cocina' || mesaF || true) ? (
             <div className="board" style={{ '--cols': mode === 'cocina' ? 2 : 3 }}>
-              {(mode === 'cocina' ? cols : ['nuevo', 'cocinando', 'listo']).map((s) => <section key={s} className={'col ' + s}><h3>{LABEL[s]}<span>{cnt(s)}</span></h3><div className="cards">{by(s).map((o) => <Card key={o.id} o={o} />)}{!cnt(s) && <div className="empty">Nada aquí</div>}</div></section>)}
+              {(mode === 'cocina' ? cols : ['nuevo', 'cocinando', 'listo']).map((s) => <section key={s} className={'col ' + s}><h3>{LABEL[s]}<span>{cnt(s)}</span></h3><div className="cards">{by(s).map((o) => <div key={o.id}>{card(o)}</div>)}{!cnt(s) && <div className="empty">Nada aquí</div>}</div></section>)}
             </div>
           ) : (
-            <div className="flat"><div className="cards">{by(kf).map((o) => <Card key={o.id} o={o} />)}{!cnt(kf) && <div className="empty">Nada aquí</div>}</div></div>
+            <div className="flat"><div className="cards">{by(kf).map((o) => <div key={o.id}>{card(o)}</div>)}{!cnt(kf) && <div className="empty">Nada aquí</div>}</div></div>
           )}
           <details style={{ marginTop: 18 }}>
             <summary className="mut small" style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center' }}>Entregados hoy: {delivered.length} · {money(delivered.reduce((a, o) => a + o.total, 0))}</summary>

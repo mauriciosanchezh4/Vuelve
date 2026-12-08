@@ -98,11 +98,11 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
   const myTotal = myOrders.reduce((a, o) => a + o.total, 0);
   const first = me?.name?.split(' ')[0];
 
-  const Stepper = ({ m }) => { if (m.guisado) return null; const q = countOf(m); return q ? (
+  const stepper = (m) => { if (m.guisado) return null; const q = countOf(m); return q ? (
     <div className="qty"><button className="add minus" onClick={() => dec(m.id)} aria-label={`Quitar uno de ${m.n}`}>−</button><b>{q}</b><button className="add" onClick={() => add(m)} aria-label={`Agregar otro ${m.n}`}>+</button></div>
   ) : <button className="add" onClick={() => add(m)} aria-label={`Agregar ${m.n}`}>+</button>; };
 
-  const Ficha = ({ m }) => (
+  const ficha = (m) => (
     <div className="fi">
       {m.ing && <span><b>Lleva:</b> {m.ing}</span>}
       {m.prep && <span><b>Cómo se hace:</b> {m.prep}</span>}
@@ -178,7 +178,7 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
             <div className="chat" ref={chatRef}>
               {chat.map((m, i) => m.r === 'u' ? <div key={i} className="bub u">{m.t}</div> : (
                 <div key={i} className="bub a">{m.t}{(m.ids || []).map((id) => menu.find((x) => x.id === id)).filter(Boolean).map((it) => (
-                  <div key={it.id} className="it" style={{ border: 0, padding: '8px 0 0' }}><div className="info"><b>{it.n}</b><span className="d">{money(it.p)}</span></div><Stepper m={it} /></div>
+                  <div key={it.id} className="it" style={{ border: 0, padding: '8px 0 0' }}><div className="info"><b>{it.n}</b><span className="d">{money(it.p)}</span></div>{stepper(it)}</div>
                 ))}</div>))}
               {busy && <div className="bub a">Revisando el menú…</div>}
             </div>
@@ -200,8 +200,8 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
                     {m.d && <span className="d">{m.d}</span>}
                   </div>
                   {!m.guisado && <span className="pr">{money(m.p)}</span>}
-                  <Stepper m={m} />
-                  {open === m.id && <Ficha m={m} />}
+                  {stepper(m)}
+                  {open === m.id && ficha(m)}
                 </div>
               ))}
             </section>
