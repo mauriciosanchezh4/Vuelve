@@ -1,0 +1,210 @@
+import { db, json, bad, getRestaurant, publicRestaurant, getMenu, resolveItem, genCode, hasSession, setSession, hashPin, rateLimit } from '@/lib/server';
+import { askMenu, menuFromPhoto } from '@/lib/ai';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+const ACTIVE_HOURS = 16;
+const since = () => new Date(Date.now() - ACTIVE_HOURS * 3600e3).toISOString();
+const NEXT = { nuevo: 'cocinando', cocinando: 'listo', listo: 'entregado' };
+const clean = (s, n) => String(s ?? '').trim().slice(0, n);
+
+async function ctx(params) {
+  const { slug, path } = await params;
+  const r = await getRestaurant(slug);
+  return { slug, path: path.join('/'), r };
+}
+
+export async function GET(req, { params }) {
+  const { slug, path, r } = await ctx(params);
+  if (!r) return bad('Restaurante no encontrado', 404);
+  const url = new URL(req.url);
+
+  if (path === 'menu') return json({ restaurant: publicRestaurant(r), menu: await getMenu(r.id) });
+
+  if (path === 'mis-pedidos') {
+    const ids = (url.searchParams.get('ids') || '').split(',').filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 30);
+    const table = +url.searchParams.get('mesa') || 0;
+    const [{ data: orders }, { data: ts }] = await Promise.all([
+      ids.length ? db().from('orders').select('id,items,note,total,status,created_at').eq('restaurant_id', r.id).in('id', ids) : { data: [] },
+      db().from('table_state').select('*').eq('restaurant_id', r.id).eq('table_no', table).maybeSingle(),
+    ]);
+    return json({ orders: orders || [], table: ts || null });
+  }
+
+  if (path === 'tablero') {
+    if (!(await hasSession(slug, 'staff'))) return bad('Sin sesión', 401);
+    const [{ data: orders }, { data: tables }] = await Promise.all([
+      db().from('orders').select('*').eq('restaurant_id', r.id).gte('created_at', since()).order('created_at'),
+      db().from('table_state').select('*').eq('restaurant_id', r.id),
+    ]);
+    return json({ orders: orders || [], tables: tables || [], restaurant: publicRestaurant(r) });
+  }
+
+  if (path === 'dueno') {
+    if (!(await hasSession(slug, 'owner'))) return bad('Sin sesión', 401);
+    const [{ data: customers }, { data: reviews }, menu] = await Promise.all([
+      db().from('customers').select('*').eq('restaurant_id', r.id).order('created_at', { ascending: false }).limit(2000),
+      db().from('reviews').select('*').eq('restaurant_id', r.id).order('created_at', { ascending: false }).limit(500),
+      getMenu(r.id),
+    ]);
+    return json({ restaurant: { ...publicRestaurant(r), templates: r.templates }, customers: customers || [], reviews: reviews || [], menu });
+  }
+  return bad('Ruta no encontrada', 404);
+}
+
+export async function POST(req, { params }) {
+  const { slug, path, r } = await ctx(params);
+  if (!r) return bad('Restaurante no encontrado', 404);
+  let b = {};
+  try { b = await req.json(); } catch {}
+
+  // ---------- Públicas (cliente en la mesa) ----------
+  if (path === 'login') {
+    if (!rateLimit(req, 'login', 8)) return bad('Demasiados intentos, espera un minuto', 429);
+    const role = b.role === 'owner' ? 'owner' : 'staff';
+    const ok = hashPin(b.pin) === (role === 'owner' ? r.pin_owner : r.pin_staff) || (role === 'staff' && hashPin(b.pin) === r.pin_owner);
+    if (!ok) return bad('PIN incorrecto', 401);
+    await setSession(slug, role);
+    return json({ ok: true });
+  }
+
+  if (path === 'registro') {
+    if (!rateLimit(req, 'reg', 10)) return bad('Espera un momento', 429);
+    const name = clean(b.name, 60), phone = String(b.phone || '').replace(/\D/g, '');
+    if (name.length < 2 || phone.length !== 10 || !b.consent) return bad('Datos incompletos');
+    const birthday = /^\d{4}-\d{2}-\d{2}$/.test(b.birthday || '') ? b.birthday : null;
+    const { data: prev } = await db().from('customers').select('*').eq('restaurant_id', r.id).eq('phone', phone)
+      .is('redeemed_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (prev) return json({ customer: { code: prev.code, name: prev.name, expires_at: prev.expires_at }, existing: true });
+    for (let i = 0; i < 5; i++) {
+      const code = genCode(name);
+      const { data, error } = await db().from('customers').insert({
+        restaurant_id: r.id, code, name, phone, birthday, consent: true,
+        expires_at: new Date(Date.now() + (r.coupon_days || 14) * 864e5).toISOString(),
+      }).select('code,name,expires_at').single();
+      if (!error) return json({ customer: data });
+    }
+    return bad('No se pudo registrar', 500);
+  }
+
+  if (path === 'pedido') {
+    if (!rateLimit(req, 'order', 15)) return bad('Espera un momento', 429);
+    const table = Math.round(+b.mesa);
+    if (!(table >= 1 && table <= r.tables)) return bad('Mesa inválida');
+    const menu = await getMenu(r.id);
+    const counts = {};
+    for (const k of (b.items || []).slice(0, 80)) counts[k] = (counts[k] || 0) + 1;
+    const items = Object.entries(counts).map(([k, q]) => { const it = resolveItem(menu, k); return it && { ...it, q: Math.min(q, 30), ok: false }; }).filter(Boolean);
+    if (!items.length) return bad('Pedido vacío');
+    const total = items.reduce((a, i) => a + i.p * i.q, 0);
+    const code = clean(b.code, 12) || null;
+    const { data, error } = await db().from('orders').insert({ restaurant_id: r.id, table_no: table, items, note: clean(b.note, 300), total, customer_code: code }).select('id').single();
+    if (error) return bad('No se pudo enviar el pedido', 500);
+    if (code) {
+      const { data: c } = await db().from('customers').select('id,spent,points').eq('restaurant_id', r.id).eq('code', code).maybeSingle();
+      if (c) await db().from('customers').update({ spent: c.spent + total, points: c.points + Math.floor(total / 10), last_at: new Date().toISOString() }).eq('id', c.id);
+    }
+    return json({ id: data.id, total });
+  }
+
+  if (path === 'mesa') {
+    const table = Math.round(+b.mesa);
+    if (!(table >= 1 && table <= r.tables)) return bad('Mesa inválida');
+    const patch = { restaurant_id: r.id, table_no: table };
+    if (b.action === 'llamar') patch.calling_at = new Date().toISOString();
+    else if (b.action === 'cancelar') patch.calling_at = null;
+    else if (b.action === 'cuenta') { patch.bill_at = new Date().toISOString(); patch.bill_total = Math.max(0, Math.round(+b.total || 0)); }
+    else return bad('Acción inválida');
+    await db().from('table_state').upsert(patch);
+    return json({ ok: true });
+  }
+
+  if (path === 'resena') {
+    const stars = Math.round(+b.stars);
+    if (!(stars >= 1 && stars <= 5)) return bad('Calificación inválida');
+    await db().from('reviews').insert({ restaurant_id: r.id, stars, text: clean(b.text, 500), table_no: +b.mesa || null, customer_code: clean(b.code, 12) || null });
+    return json({ ok: true, google: stars >= 4 ? r.google_review_url || '' : '' });
+  }
+
+  if (path === 'preguntar') {
+    if (!rateLimit(req, 'ask', 12)) return bad('Muchas preguntas seguidas, espera un momento', 429);
+    if (!process.env.ANTHROPIC_API_KEY) return bad('IA no configurada', 503);
+    try {
+      const menu = await getMenu(r.id);
+      return json(await askMenu({ restaurant: r, menu, question: clean(b.q, 500), history: Array.isArray(b.history) ? b.history : [], cart: Array.isArray(b.cart) ? b.cart.slice(0, 30) : [] }));
+    } catch (e) { return bad('La IA no respondió, intenta de nuevo', 502); }
+  }
+
+  // ---------- Personal (cocina / meseros) ----------
+  if (path === 'pedido-accion') {
+    if (!(await hasSession(slug, 'staff'))) return bad('Sin sesión', 401);
+    const { data: o } = await db().from('orders').select('*').eq('restaurant_id', r.id).eq('id', b.id).maybeSingle();
+    if (!o) return bad('Pedido no encontrado', 404);
+    const times = { ...(o.times || {}) };
+    let { status, items } = o;
+    if (b.action === 'avanzar' && NEXT[status]) { status = NEXT[status]; times[status] = new Date().toISOString(); if (status === 'listo') items = items.map((i) => ({ ...i, ok: true })); }
+    else if (b.action === 'tachar') { items = items.map((it, i) => (i === +b.i ? { ...it, ok: !it.ok } : it)); if (status === 'nuevo') { status = 'cocinando'; times.cocinando = new Date().toISOString(); } }
+    else if (b.action === 'restaurar' && b.prev) { status = b.prev.status; items = b.prev.items; }
+    else if (b.action === 'regresar') status = 'listo';
+    else return bad('Acción inválida');
+    const { data } = await db().from('orders').update({ status, items, times }).eq('id', o.id).select('*').single();
+    return json({ order: data });
+  }
+
+  if (path === 'mesa-atender') {
+    if (!(await hasSession(slug, 'staff'))) return bad('Sin sesión', 401);
+    const patch = b.what === 'cuenta' ? { bill_at: null, bill_total: null } : { calling_at: null };
+    await db().from('table_state').update(patch).eq('restaurant_id', r.id).eq('table_no', +b.mesa);
+    return json({ ok: true });
+  }
+
+  // ---------- Dueño ----------
+  if (!(await hasSession(slug, 'owner'))) return bad('Sin sesión', 401);
+
+  if (path === 'canjear') {
+    const code = clean(b.code, 12).toUpperCase();
+    const { data: c } = await db().from('customers').select('*').eq('restaurant_id', r.id).eq('code', code).maybeSingle();
+    if (!c) return bad('No existe ese código', 404);
+    if (c.redeemed_at) return bad('Ese código ya se canjeó');
+    if (new Date(c.expires_at) < new Date()) return bad('Ese código ya venció');
+    await db().from('customers').update({ redeemed_at: new Date().toISOString(), visits: c.visits + 1, points: c.points + 50, last_at: new Date().toISOString() }).eq('id', c.id);
+    return json({ ok: true, name: c.name });
+  }
+
+  if (path === 'menu') {
+    const items = (b.menu || []).slice(0, 400);
+    await db().from('menu_items').delete().eq('restaurant_id', r.id);
+    if (items.length) {
+      const rows = items.map((m, i) => { const { id, orden, ...data } = m; return { restaurant_id: r.id, id: clean(id, 40) || 'x' + i, sort: i, data }; });
+      const { error } = await db().from('menu_items').insert(rows);
+      if (error) return bad('No se pudo guardar el menú: ' + error.message, 500);
+    }
+    return json({ ok: true });
+  }
+
+  if (path === 'ajustes') {
+    const patch = {};
+    if (b.name) patch.name = clean(b.name, 60);
+    if (b.info !== undefined) patch.info = clean(b.info, 3000);
+    if (b.tables) patch.tables = Math.min(200, Math.max(1, Math.round(+b.tables)));
+    if (/^#[0-9a-f]{6}$/i.test(b.color || '')) patch.color = b.color;
+    if (b.offer) patch.offer = clean(b.offer, 40);
+    if (b.coupon_days) patch.coupon_days = Math.min(90, Math.max(1, Math.round(+b.coupon_days)));
+    if (b.google_review_url !== undefined) patch.google_review_url = /^https:\/\//.test(b.google_review_url) ? clean(b.google_review_url, 300) : '';
+    if (b.templates && typeof b.templates === 'object') patch.templates = b.templates;
+    if (b.pin_staff && String(b.pin_staff).length >= 4) patch.pin_staff = hashPin(b.pin_staff);
+    if (b.pin_owner && String(b.pin_owner).length >= 4) patch.pin_owner = hashPin(b.pin_owner);
+    await db().from('restaurants').update(patch).eq('id', r.id);
+    return json({ ok: true });
+  }
+
+  if (path === 'menu-foto') {
+    if (!process.env.ANTHROPIC_API_KEY) return bad('IA no configurada', 503);
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(b.type || '') || !b.data || b.data.length > 7_000_000) return bad('Imagen inválida o muy grande');
+    try { return json({ platillos: await menuFromPhoto(b.data, b.type) }); }
+    catch { return bad('No se pudo leer la foto', 502); }
+  }
+
+  return bad('Ruta no encontrada', 404);
+}
