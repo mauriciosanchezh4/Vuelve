@@ -6,7 +6,7 @@ const LABEL = { nuevo: 'Nuevos', cocinando: 'En cocina', listo: 'Para entregar' 
 const NEXTL = { nuevo: 'Aceptar', listo: 'Entregado' };
 const parseZone = (z) => { const s = new Set(); String(z || '').split(',').forEach((p) => { const [a, b] = p.split('-').map((x) => +x.trim()); if (a && b) for (let i = Math.min(a, b); i <= Math.max(a, b); i++) s.add(i); else if (a) s.add(a); }); return s; };
 
-export default function Board({ slug, mode, onAuthLost }) {
+export default function Board({ slug, mode, onAuthLost, demo }) {
   // mode: 'cocina' | 'mesero'
   const [data, setData] = useState(null);
   const [kf, setKf] = useState(mode === 'mesero' ? 'listo' : 'todos');
@@ -21,10 +21,11 @@ export default function Board({ slug, mode, onAuthLost }) {
   useEffect(() => { try { setZone(localStorage.getItem(`v_${slug}_zona`) || ''); } catch {} }, [slug]);
   useEffect(() => {
     let alive = true;
+    if (demo) { setData(demo); const t2 = setInterval(() => tick((x) => x + 1), 15000); return () => clearInterval(t2); }
     const load = () => api(slug, 'tablero').then((d) => { if (alive) setData(d); }).catch((e) => { if (e.status === 401) onAuthLost?.(); });
     load(); const t = setInterval(load, 3000); const t2 = setInterval(() => tick((x) => x + 1), 15000);
     return () => { alive = false; clearInterval(t); clearInterval(t2); };
-  }, [slug, onAuthLost]);
+  }, [slug, onAuthLost, demo]);
 
   const zset = parseZone(zone);
   const inZone = (n) => mode !== 'mesero' || !zset.size || zset.has(n);
@@ -46,7 +47,7 @@ export default function Board({ slug, mode, onAuthLost }) {
 
   async function act(o, body, undoable) {
     setData((d) => ({ ...d, orders: d.orders.map((x) => x.id === o.id ? { ...x, ...optimistic(x, body) } : x) }));
-    try { await api(slug, 'pedido-accion', { id: o.id, ...body }); if (undoable) { setUndo({ o, t: `Mesa ${o.table_no}: ${undoable}` }); setTimeout(() => setUndo((u) => (u?.o.id === o.id ? null : u)), 6000); } } catch (e) { if (e.status === 401) onAuthLost?.(); }
+    try { if (!demo) await api(slug, 'pedido-accion', { id: o.id, ...body }); if (undoable) { setUndo({ o, t: `Mesa ${o.table_no}: ${undoable}` }); setTimeout(() => setUndo((u) => (u?.o.id === o.id ? null : u)), 6000); } } catch (e) { if (e.status === 401) onAuthLost?.(); }
   }
   function optimistic(o, b) {
     const N = { nuevo: 'cocinando', cocinando: 'listo', listo: 'entregado' };
@@ -56,7 +57,7 @@ export default function Board({ slug, mode, onAuthLost }) {
     if (b.action === 'restaurar') return { status: b.prev.status, items: b.prev.items };
     return {};
   }
-  const atender = async (mesa, what) => { setData((d) => ({ ...d, tables: d.tables.map((t) => t.table_no === mesa ? { ...t, ...(what === 'cuenta' ? { bill_at: null } : { calling_at: null }) } : t) })); await api(slug, 'mesa-atender', { mesa, what }).catch(() => {}); };
+  const atender = async (mesa, what) => { setData((d) => ({ ...d, tables: d.tables.map((t) => t.table_no === mesa ? { ...t, ...(what === 'cuenta' ? { bill_at: null } : { calling_at: null }) } : t) })); if (!demo) await api(slug, 'mesa-atender', { mesa, what }).catch(() => {}); };
 
   if (!data) return <p className="wrap mut">Cargando…</p>;
   const R = data.restaurant;
