@@ -96,9 +96,9 @@ a{color:inherit}
 
 /* ——— Personal: cocina y meseros ——— */
 .staff{min-height:100dvh;background:light-dark(#e9e9e6,#0c0c0c)}.staff.owner{background:var(--bg)}
-.shead{background:var(--ink);color:var(--bg);padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.shead{background:#141414;color:#f2f2f2;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .shead h1{font:500 15px var(--mono);letter-spacing:.06em;text-transform:uppercase;flex:1}
-.shead a,.shead button{color:var(--bg);border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);border-radius:4px;min-height:36px;padding:0 12px;text-decoration:none;display:inline-flex;align-items:center;font-size:13px}
+.shead a,.shead button{color:#f2f2f2;border:1px solid #555;border-radius:4px;min-height:36px;padding:0 12px;text-decoration:none;display:inline-flex;align-items:center;font-size:13px}
 .chips{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;margin:14px 0;border:1px solid var(--ink);border-radius:6px;width:max-content;max-width:100%}
 .chips button{flex:none;border:0;border-radius:0;border-right:1px solid var(--ink);font:500 14px var(--mono);min-height:40px;background:var(--bg)}
 .chips button:last-child{border-right:0}.chips button.on{background:var(--ink);color:var(--bg)}
@@ -106,7 +106,7 @@ a{color:inherit}
 .callrow button{margin-left:auto;background:#fff;color:#141414;border-color:#fff;flex:none}
 .callrow.bill{background:var(--ink);color:var(--bg)}.callrow.bill button{background:var(--bg);color:var(--ink);border-color:var(--bg)}
 .prep{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;align-items:center;margin-bottom:14px;font:14px var(--mono)}
-.prep span{flex:none;padding:4px 8px;background:var(--bg);border:1px solid var(--rule)}
+.prep b{flex:none}.prep span{flex:none;padding:4px 8px;background:var(--bg);border:1px solid var(--rule)}
 .board{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:18px;align-items:start}
 .col h3{font:600 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px;display:flex;justify-content:space-between;padding-bottom:6px;border-bottom:2px solid var(--ink)}
 .cards{display:grid;gap:14px}.flat .cards{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
