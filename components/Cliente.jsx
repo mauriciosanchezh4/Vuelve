@@ -121,27 +121,14 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
             <button className={'call' + (calling ? ' on' : '')} onClick={() => { mesaAccion(calling ? 'cancelar' : 'llamar'); say(calling ? 'Llamada cancelada' : 'Listo, tu mesero ya viene'); }}>{calling ? 'Mesero en camino' : 'Llamar mesero'}</button>
           )}
         </div>
-        {step === 'menu' && (
+        {(step === 'menu' || step === 'oferta') && (
           <nav className="catnav" aria-label="Categorías">
             {cats.map((c, i) => <button key={c} className={i === catOn ? 'on' : ''} onClick={() => { const el = document.getElementById('cat' + i); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120, behavior: 'smooth' }); }}>{c}</button>)}
           </nav>
         )}
       </header>
 
-      <div className="body">
-        {step === 'oferta' && (
-          <div className="center">
-            <div className="coupon">
-              <div className="cp-top"><span>{R.name}</span><span>Cupón de bienvenida</span></div>
-              <h2>{R.offer || 'Entrada gratis'}</h2>
-              <p>en tu próxima visita</p>
-              <div className="cp-foot">Déjanos tu nombre y WhatsApp y te lo guardamos.</div>
-            </div>
-            <button className="pri" onClick={() => setStep('registro')}>Quiero mi cupón</button>
-            <button className="lnk mut" style={{ margin: '0 auto', minHeight: 44, fontWeight: 600 }} onClick={() => setStep('menu')}>Ahora no, ver el menú</button>
-          </div>
-        )}
-
+      <div className="body" inert={step === 'oferta' ? true : undefined}>
         {step === 'registro' && (
           <form onSubmit={registrar} style={{ display: 'grid', gap: 12, paddingTop: 12 }} noValidate>
             <h2 style={{ fontSize: 26 }}>Reclama tu regalo</h2>
@@ -173,7 +160,7 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
           </div>
         )}
 
-        {step === 'menu' && (<>
+        {(step === 'menu' || step === 'oferta') && (<>
           {chat.length ? (
             <div className="chat" ref={chatRef}>
               {chat.map((m, i) => m.r === 'u' ? <div key={i} className="bub u">{m.t}</div> : (
@@ -276,6 +263,20 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
         </div>
       )}
 
+      {step === 'oferta' && (
+        <div className="offer" role="dialog" aria-modal="true" aria-label="Cupón de bienvenida">
+          <div>
+            <div className="coupon">
+              <div className="cp-top"><span>{R.name}</span><span>Cupón de bienvenida</span></div>
+              <h2>{R.offer || 'Entrada gratis'}</h2>
+              <p>en tu próxima visita</p>
+              <div className="cp-foot">Déjanos tu nombre y WhatsApp y te lo guardamos.</div>
+            </div>
+            <button className="pri" onClick={() => setStep('registro')}>Quiero mi cupón</button>
+            <button className="lnk mut" style={{ margin: '0 auto', minHeight: 44, fontWeight: 500 }} onClick={() => setStep('menu')}>Ahora no, ver el menú</button>
+          </div>
+        </div>
+      )}
       {pick && (
         <div className="sheet" onClick={(e) => e.target === e.currentTarget && setPick(null)}>
           <div>
