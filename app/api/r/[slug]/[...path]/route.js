@@ -53,6 +53,40 @@ export async function GET(req, { params }) {
     ]);
     return json({ restaurant: { ...publicRestaurant(r), templates: r.templates }, customers: customers || [], reviews: reviews || [], menu });
   }
+  if (path === 'reporte') {
+    if (!(await hasSession(slug, 'owner'))) return bad('Sin sesión', 401);
+    const dias = [7, 30, 90].includes(+url.searchParams.get('dias')) ? +url.searchParams.get('dias') : 30;
+    const desde = new Date(Date.now() - dias * 864e5).toISOString();
+    const [{ data: cs }, { data: rv }, { data: os }] = await Promise.all([
+      db().from('customers').select('created_at,redeemed_at,code').eq('restaurant_id', r.id).or(`created_at.gte."${desde}",redeemed_at.gte."${desde}"`).limit(5000),
+      db().from('reviews').select('stars,created_at').eq('restaurant_id', r.id).gte('created_at', desde).limit(5000),
+      db().from('orders').select('items,total,created_at,times,customer_code,table_no').eq('restaurant_id', r.id).gte('created_at', desde).limit(5000),
+    ]);
+    const C = cs || [], V = rv || [], O = os || [];
+    const nuevos = C.filter((c) => c.created_at >= desde);
+    const regresaron = C.filter((c) => c.redeemed_at && c.redeemed_at >= desde).length;
+    const deNuevos = nuevos.filter((c) => c.redeemed_at).length;
+    const platillos = {}, horas = Array(24).fill(0), dias7 = Array(7).fill(0);
+    const tz = { timeZone: 'America/Monterrey' };
+    let prepN = 0, prepMin = 0;
+    for (const o of O) {
+      for (const it of o.items || []) platillos[it.n] = (platillos[it.n] || 0) + (it.q || 1);
+      const d = new Date(o.created_at);
+      horas[+d.toLocaleString('en-US', { ...tz, hour: 'numeric', hourCycle: 'h23' })] += 1;
+      dias7[['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(d.toLocaleString('en-US', { ...tz, weekday: 'short' }))] += 1;
+      if (o.times?.listo) { const m = (new Date(o.times.listo) - d) / 6e4; if (m > 0 && m < 180) { prepN++; prepMin += m; } }
+    }
+    const venta = O.reduce((a, o) => a + (o.total || 0), 0);
+    return json({
+      dias, registrados: nuevos.length, regresaron, tasa: nuevos.length ? Math.round(deNuevos / nuevos.length * 100) : 0,
+      resenas: V.length, promedio: V.length ? +(V.reduce((a, x) => a + x.stars, 0) / V.length).toFixed(1) : null,
+      estrellas: [1, 2, 3, 4, 5].map((n) => V.filter((x) => x.stars === n).length),
+      pedidos: O.length, venta, ticket: O.length ? Math.round(venta / O.length) : 0,
+      conCliente: O.length ? Math.round(O.filter((o) => o.customer_code).length / O.length * 100) : 0,
+      mesas: new Set(O.map((o) => o.table_no)).size, prep: prepN ? Math.round(prepMin / prepN) : null,
+      top: Object.entries(platillos).sort((a, b) => b[1] - a[1]).slice(0, 8), horas, dias7,
+    });
+  }
   return bad('Ruta no encontrada', 404);
 }
 

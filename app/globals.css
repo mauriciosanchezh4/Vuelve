@@ -169,3 +169,12 @@ td{padding:10px 8px 10px 0;border-bottom:1px solid var(--rule);vertical-align:to
 @media(max-width:800px){.med{grid-template-columns:minmax(0,1fr)}}
 @media print{.noprint{display:none!important}body,.staff{background:#fff;color:#000}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Resultados */
+.bars{display:grid;gap:6px;margin-top:8px}
+.barrow{display:grid;grid-template-columns:minmax(70px,38%) 1fr auto;align-items:center;gap:10px;font-size:13px}
+.barrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barrow i{display:block;height:10px;background:var(--acc);border-radius:2px;min-width:2px}
+.barrow b{font-weight:600;min-width:2ch;text-align:right}
+.printonly{display:none}
+@media print{.printonly{display:block}}

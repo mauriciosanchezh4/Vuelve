@@ -28,8 +28,9 @@ export default function Owner({ slug, onAuthLost }) {
     <div className="staff owner" style={brandStyle(R.color)}>
       <div className="shead noprint"><h1>{R.name} · Panel</h1><a href={`/${slug}/cocina`}>Cocina</a><a href={`/${slug}/mesero`}>Meseros</a></div>
       <div className="wrap">
-        <div className="tabs noprint">{[['clientes', 'Clientes'], ['resenas', 'Reseñas'], ['menu', 'Menú y fichas'], ['whatsapp', 'WhatsApp'], ['qr', 'QR de mesas'], ['ajustes', 'Ajustes']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+        <div className="tabs noprint">{[['clientes', 'Clientes'], ['resultados', 'Resultados'], ['resenas', 'Reseñas'], ['menu', 'Menú y fichas'], ['whatsapp', 'WhatsApp'], ['qr', 'QR de mesas'], ['ajustes', 'Ajustes']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'clientes' && <Clientes slug={slug} d={d} reload={load} say={say} />}
+        {tab === 'resultados' && <Resultados slug={slug} R={R} />}
         {tab === 'resenas' && <Resenas d={d} />}
         {tab === 'menu' && <Menu slug={slug} d={d} reload={load} say={say} />}
         {tab === 'whatsapp' && <WhatsApp slug={slug} d={d} say={say} />}
@@ -62,6 +63,35 @@ function Clientes({ slug, d, reload, say }) {
       <div className="scroll"><table><thead><tr><th>Cliente</th><th>Código</th><th>Estado</th><th>Visitas</th><th>Puntos</th><th>Gasto</th><th>Cumpleaños</th></tr></thead>
         <tbody>{list.map((c) => { const [k, l] = estado(c); return <tr key={c.id}><td><b>{c.name}</b><br /><span className="mut">{c.phone}</span></td><td><b>{c.code}</b></td><td><span className={'st ' + k}>{l}</span></td><td>{c.visits}</td><td>{c.points}</td><td>{money(c.spent)}</td><td>{c.birthday ? fdate(c.birthday + 'T12:00') : ''}</td></tr>; })}</tbody></table></div>
     )}
+  </>);
+}
+
+const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+function Bars({ rows }) {
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  return <div className="bars">{rows.map(([l, v]) => <div key={l} className="barrow"><span>{l}</span><i style={{ width: `${(v / max) * 100}%` }} /><b>{v}</b></div>)}</div>;
+}
+function Resultados({ slug, R }) {
+  const [dias, setDias] = useState(30);
+  const [x, setX] = useState(null);
+  useEffect(() => { setX(null); api(slug, `reporte?dias=${dias}`).then(setX).catch(() => setX({ error: true })); }, [slug, dias]);
+  const horas = x && !x.error ? x.horas.map((v, h) => [`${h}:00`, v]).filter((_, h) => x.horas.slice(h).some(Boolean) && x.horas.slice(0, h + 1).some(Boolean)) : [];
+  return (<>
+    <div className="row noprint" style={{ marginBottom: 14 }}>
+      <div className="chips" style={{ margin: 0 }}>{[7, 30, 90].map((n) => <button key={n} className={dias === n ? 'on' : ''} onClick={() => setDias(n)}>{n} días</button>)}</div>
+      <button className="sec" style={{ width: 'auto', marginLeft: 'auto' }} onClick={() => window.print()}>Imprimir reporte</button>
+    </div>
+    <h2 className="printonly" style={{ fontSize: 24 }}>{R.name} · Resultados de los últimos {dias} días</h2>
+    {!x ? <p className="mut">Cargando…</p> : x.error ? <div className="empty">No se pudo cargar el reporte.</div> : (<>
+      <div className="kpis">{[[x.registrados, 'Clientes nuevos registrados'], [x.regresaron, 'Regresaron con su regalo'], [`${x.tasa}%`, 'De los nuevos ya regresaron'], [x.promedio ?? '—', `Calificación · ${x.resenas} reseñas`]].map(([v, l]) => <div key={l} className="kpi"><b>{v}</b><span>{l}</span></div>)}</div>
+      <div className="kpis">{[[x.pedidos, 'Pedidos desde la mesa'], [money(x.venta), 'Venta por la app'], [money(x.ticket), 'Ticket promedio'], [`${x.conCliente}%`, 'Pedidos de clientes registrados'], [x.prep ? `${x.prep} min` : '—', 'Tiempo promedio a "Listo"']].map(([v, l]) => <div key={l} className="kpi"><b>{v}</b><span>{l}</span></div>)}</div>
+      <div className="grid2" style={{ gap: 28 }}>
+        <div><h3 className="lbl">Platillos más pedidos</h3>{x.top.length ? <Bars rows={x.top} /> : <p className="mut small">Sin pedidos en este periodo.</p>}</div>
+        <div><h3 className="lbl">Pedidos por día</h3><Bars rows={x.dias7.map((v, i) => [DIAS[i], v])} /></div>
+        <div><h3 className="lbl">Pedidos por hora</h3>{horas.length ? <Bars rows={horas} /> : <p className="mut small">Sin pedidos en este periodo.</p>}</div>
+        <div><h3 className="lbl">Calificaciones</h3><Bars rows={[5, 4, 3, 2, 1].map((n) => [`${n} ★`, x.estrellas[n - 1]])} /></div>
+      </div>
+    </>)}
   </>);
 }
 
