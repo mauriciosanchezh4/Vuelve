@@ -58,11 +58,13 @@ export async function GET(req, { params }) {
     if (!(await hasSession(slug, 'owner'))) return bad('Sin sesión', 401);
     const dias = [7, 30, 90].includes(+url.searchParams.get('dias')) ? +url.searchParams.get('dias') : 30;
     const desde = new Date(Date.now() - dias * 864e5).toISOString();
-    const [{ data: cs }, { data: rv }, { data: os }] = await Promise.all([
+    const [{ data: cs }, { data: rv }, { data: os }, sc] = await Promise.all([
       db().from('customers').select('created_at,redeemed_at,code').eq('restaurant_id', r.id).or(`created_at.gte."${desde}",redeemed_at.gte."${desde}"`).limit(5000),
       db().from('reviews').select('stars,created_at').eq('restaurant_id', r.id).gte('created_at', desde).limit(5000),
       db().from('orders').select('items,total,created_at,times,customer_code,table_no').eq('restaurant_id', r.id).gte('created_at', desde).limit(5000),
+      db().from('scans').select('id', { count: 'exact', head: true }).eq('restaurant_id', r.id).gte('created_at', desde),
     ]);
+    const escaneos = sc?.count || 0;
     const C = cs || [], V = rv || [], O = os || [];
     const nuevos = C.filter((c) => c.created_at >= desde);
     const regresaron = C.filter((c) => c.redeemed_at && c.redeemed_at >= desde).length;
@@ -79,7 +81,7 @@ export async function GET(req, { params }) {
     }
     const venta = O.reduce((a, o) => a + (o.total || 0), 0);
     return json({
-      dias, registrados: nuevos.length, regresaron, tasa: nuevos.length ? Math.round(deNuevos / nuevos.length * 100) : 0,
+      dias, escaneos, conversion: escaneos ? Math.min(100, Math.round(nuevos.length / escaneos * 100)) : null, registrados: nuevos.length, regresaron, tasa: nuevos.length ? Math.round(deNuevos / nuevos.length * 100) : 0,
       resenas: V.length, promedio: V.length ? +(V.reduce((a, x) => a + x.stars, 0) / V.length).toFixed(1) : null,
       estrellas: [1, 2, 3, 4, 5].map((n) => V.filter((x) => x.stars === n).length),
       pedidos: O.length, venta, ticket: O.length ? Math.round(venta / O.length) : 0,
@@ -140,6 +142,14 @@ export async function POST(req, { params }) {
       if (!error) return json({ customer: data });
     }
     return bad('No se pudo registrar', 500);
+  }
+
+  if (path === 'escaneo') {
+    // Una vez por sesión del navegador: cuenta cuántas mesas abren el QR.
+    if (!rateLimit(req, 'scan', 30)) return json({ ok: true });
+    const table = Math.round(+b.mesa);
+    if (table >= 1 && table <= r.tables) await db().from('scans').insert({ restaurant_id: r.id, table_no: table }).then(() => {}, () => {});
+    return json({ ok: true });
   }
 
   if (path === 'pedido') {

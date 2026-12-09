@@ -29,6 +29,7 @@ export default function Cliente({ slug, mesa, restaurant: R, menu, demo = false 
   const qRef = useRef(null), chatRef = useRef(null);
 
   useEffect(() => { const s = load(K, null); if (s) { setStep(s.step === 'revisar' ? 'menu' : s.step || 'oferta'); setMe(s.me); setCart(s.cart || []); setMine(s.mine || []); setChat(s.chat || []); } }, [K]);
+  useEffect(() => { if (demo) return; try { const k = `v_scan_${slug}_${mesa}`; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch {} api(slug, 'escaneo', { mesa }).catch(() => {}); }, [slug, mesa, demo]);
   useEffect(() => { keep(K, { step, me, cart, mine, chat: chat.slice(-12) }); }, [K, step, me, cart, mine, chat]);
   const say = (t) => { setToast(t); setTimeout(() => setToast(''), 2600); };
 

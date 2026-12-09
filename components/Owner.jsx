@@ -84,7 +84,7 @@ function Resultados({ slug, R }) {
     </div>
     <h2 className="printonly" style={{ fontSize: 24 }}>{R.name} · Resultados de los últimos {dias} días</h2>
     {!x ? <p className="mut">Cargando…</p> : x.error ? <div className="empty">No se pudo cargar el reporte.</div> : (<>
-      <div className="kpis">{[[x.registrados, 'Clientes nuevos registrados'], [x.regresaron, 'Regresaron con su regalo'], [`${x.tasa}%`, 'De los nuevos ya regresaron'], [x.promedio ?? '—', `Calificación · ${x.resenas} reseñas`]].map(([v, l]) => <div key={l} className="kpi"><b>{v}</b><span>{l}</span></div>)}</div>
+      <div className="kpis">{[[x.escaneos, 'Escaneos del QR'], [x.conversion == null ? '—' : `${x.conversion}%`, 'De los escaneos se registraron'], [x.registrados, 'Clientes nuevos registrados'], [x.regresaron, 'Regresaron con su regalo'], [`${x.tasa}%`, 'De los nuevos ya regresaron'], [x.promedio ?? '—', `Calificación · ${x.resenas} reseñas`]].map(([v, l]) => <div key={l} className="kpi"><b>{v}</b><span>{l}</span></div>)}</div>
       <div className="kpis">{[[x.pedidos, 'Pedidos desde la mesa'], [money(x.venta), 'Venta por la app'], [money(x.ticket), 'Ticket promedio'], [`${x.conCliente}%`, 'Pedidos de clientes registrados'], [x.prep ? `${x.prep} min` : '—', 'Tiempo promedio a "Listo"']].map(([v, l]) => <div key={l} className="kpi"><b>{v}</b><span>{l}</span></div>)}</div>
       <div className="grid2" style={{ gap: 28 }}>
         <div><h3 className="lbl">Platillos más pedidos</h3>{x.top.length ? <Bars rows={x.top} /> : <p className="mut small">Sin pedidos en este periodo.</p>}</div>

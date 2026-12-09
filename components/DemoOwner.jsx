@@ -53,7 +53,7 @@ function report(D, dias) {
   for (const o of O) { for (const it of o.items) platillos[it.n] = (platillos[it.n] || 0) + it.q; const d = new Date(o.created_at); horas[d.getHours()]++; dias7[(d.getDay() + 6) % 7]++; }
   const venta = O.reduce((a, o) => a + o.total, 0);
   return {
-    dias, registrados: nuevos.length, regresaron: D.customers.filter((c) => c.redeemed_at && c.redeemed_at >= desde).length,
+    dias, escaneos: Math.round(nuevos.length * 2.1), conversion: nuevos.length ? 48 : null, registrados: nuevos.length, regresaron: D.customers.filter((c) => c.redeemed_at && c.redeemed_at >= desde).length,
     tasa: nuevos.length ? Math.round(nuevos.filter((c) => c.redeemed_at).length / nuevos.length * 100) : 0,
     resenas: V.length, promedio: V.length ? +(V.reduce((a, x) => a + x.stars, 0) / V.length).toFixed(1) : null, estrellas: [1, 2, 3, 4, 5].map((n) => V.filter((x) => x.stars === n).length),
     pedidos: O.length, venta, ticket: O.length ? Math.round(venta / O.length) : 0, conCliente: O.length ? Math.round(O.filter((o) => o.customer_code).length / O.length * 100) : 0,

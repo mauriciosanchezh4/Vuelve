@@ -91,6 +91,14 @@ create table if not exists questions (
 );
 create index if not exists questions_recent on questions(restaurant_id, created_at desc);
 
+create table if not exists scans (
+  id bigint generated always as identity primary key,
+  restaurant_id uuid not null references restaurants(id) on delete cascade,
+  table_no int not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists scans_recent on scans(restaurant_id, created_at desc);
+
 alter table restaurants enable row level security;
 alter table menu_items enable row level security;
 alter table customers enable row level security;
@@ -98,3 +106,4 @@ alter table orders enable row level security;
 alter table table_state enable row level security;
 alter table reviews enable row level security;
 alter table questions enable row level security;
+alter table scans enable row level security;
