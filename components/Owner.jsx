@@ -216,10 +216,26 @@ function WhatsApp({ slug, d, say }) {
 
 function Qrs({ slug, R }) {
   const [imgs, setImgs] = useState([]);
-  useEffect(() => { const base = window.location.origin; Promise.all(Array.from({ length: R.tables }, (_, i) => QRCode.toDataURL(`${base}/${slug}/mesa/${i + 1}`, { margin: 1, width: 400 }))).then(setImgs); }, [slug, R.tables]);
+  const [fmt, setFmt] = useState('hoja');
+  useEffect(() => { const base = window.location.origin; Promise.all(Array.from({ length: R.tables }, (_, i) => QRCode.toDataURL(`${base}/${slug}/mesa/${i + 1}`, { margin: 1, width: 800, errorCorrectionLevel: 'M' }))).then(setImgs); }, [slug, R.tables]);
   return (<>
-    <div className="row noprint" style={{ marginBottom: 12 }}><p className="mut" style={{ margin: 0, flex: 1 }}>Imprime esta hoja y pon cada QR en su mesa. Cada uno abre el menú con su número de mesa.</p><button className="pri" style={{ width: 'auto' }} onClick={() => window.print()}>Imprimir</button></div>
-    <div className="qrs">{imgs.map((src, i) => <div key={i} className="qrc"><b style={{ fontSize: 18 }}>{R.name}</b><img src={src} alt={`QR mesa ${i + 1}`} /><div style={{ fontWeight: 800, fontSize: 22 }}>Mesa {i + 1}</div><div className="small mut">Escanea para ver el menú</div></div>)}</div>
+    {fmt === 'acrilico' && <style>{'@media print{@page{size:100mm 150mm;margin:0}.wrap{padding:0!important;max-width:none!important}}'}</style>}
+    <div className="row noprint" style={{ marginBottom: 12, alignItems: 'center' }}>
+      <div className="chips" style={{ margin: 0 }}><button className={fmt === 'hoja' ? 'on' : ''} onClick={() => setFmt('hoja')}>Hoja para imprimir</button><button className={fmt === 'acrilico' ? 'on' : ''} onClick={() => setFmt('acrilico')}>Archivo para acrílico</button></div>
+      <button className="pri" style={{ width: 'auto', marginLeft: 'auto' }} onClick={() => window.print()}>{fmt === 'acrilico' ? 'Guardar PDF para imprenta' : 'Imprimir'}</button>
+    </div>
+    <p className="mut noprint" style={{ marginTop: 0 }}>{fmt === 'acrilico'
+      ? 'Una tarjeta de 10 × 15 cm por página, lista para impresión UV en acrílico. En la ventana de impresión elige "Guardar como PDF" y mándalo a la imprenta. Pide fondo blanco detrás del QR y acabado mate.'
+      : 'Imprime esta hoja y pon cada QR en su mesa. Cada uno abre el menú con su número de mesa.'}</p>
+    {fmt === 'hoja'
+      ? <div className="qrs">{imgs.map((src, i) => <div key={i} className="qrc"><b style={{ fontSize: 18 }}>{R.name}</b><img src={src} alt={`QR mesa ${i + 1}`} /><div style={{ fontWeight: 800, fontSize: 22 }}>Mesa {i + 1}</div><div className="small mut">Escanea para ver el menú</div></div>)}</div>
+      : <div className="acr-list">{imgs.map((src, i) => (
+        <div key={i} className="acr" style={{ '--b': R.color }}>
+          <div className="acr-name">{R.name}</div>
+          <div className="acr-qr"><img src={src} alt={`QR mesa ${i + 1}`} /></div>
+          <div className="acr-cta">Escanea, ve el menú<br />y llévate un regalo</div>
+          <div className="acr-mesa">Mesa {i + 1}</div>
+        </div>))}</div>}
   </>);
 }
 

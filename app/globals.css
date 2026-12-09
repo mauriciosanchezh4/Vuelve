@@ -189,3 +189,17 @@ td{padding:10px 8px 10px 0;border-bottom:1px solid var(--rule);vertical-align:to
 .legal h2{font-size:18px;margin:24px 0 6px}
 .legal p{margin:0 0 10px;line-height:1.55}
 .legal .eyebrow{font:600 12px var(--mono,monospace);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:0}
+
+/* Tarjetas para acrílico 10 x 15 cm */
+.acr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.acr{aspect-ratio:2/3;background:#fbf8f1;color:#1a1a1a;border:1px solid var(--rule);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8% 8% 7%;text-align:center;font-family:var(--serif)}
+.acr-name{font-size:clamp(16px,2.4vw,22px);font-weight:600;line-height:1.1;border-bottom:2px solid var(--b,#3d5a4c);padding-bottom:6px}
+.acr-qr{background:#fff;padding:6%;border-radius:6px;width:78%}.acr-qr img{display:block;width:100%;height:auto}
+.acr-cta{font-family:var(--sans,system-ui);font-size:clamp(11px,1.5vw,14px);line-height:1.35;color:#333}
+.acr-mesa{font-size:clamp(18px,2.8vw,26px);font-weight:700;color:var(--b,#3d5a4c)}
+@media print{
+  .acr-list{display:block}
+  .acr{width:100mm;height:150mm;aspect-ratio:auto;border:0;padding:12mm 10mm 10mm;break-after:page;page-break-after:always}
+  .acr-name{font-size:18pt}.acr-cta{font-size:11pt}.acr-mesa{font-size:22pt}
+  .acr-qr{width:62mm;padding:3mm}
+}
