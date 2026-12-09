@@ -15,7 +15,7 @@ const RULES = [
 ];
 const blank = () => ({ id: 'x' + Date.now().toString(36), cat: 'Platillos', n: 'Nuevo platillo', d: '', p: 0, ing: '', prep: '', alg: [], pic: 0, veg: false, por: '', mar: '', notas: '', disp: true, guisado: false, elige: false });
 
-export default function Owner({ slug, onAuthLost }) {
+export default function Owner({ slug, onAuthLost, demoBase = '' }) {
   const [d, setD] = useState(null);
   const [tab, setTab] = useState('clientes');
   const [msg, setMsg] = useState('');
@@ -26,7 +26,7 @@ export default function Owner({ slug, onAuthLost }) {
   const R = d.restaurant;
   return (
     <div className="staff owner" style={brandStyle(R.color)}>
-      <div className="shead noprint"><h1>{R.name} · Panel</h1><a href={`/${slug}/cocina`}>Cocina</a><a href={`/${slug}/mesero`}>Meseros</a></div>
+      <div className="shead noprint"><h1>{R.name} · Panel</h1><a href={`${demoBase}/${slug}/cocina`}>Cocina</a><a href={`${demoBase}/${slug}/mesero`}>Meseros</a></div>
       <div className="wrap">
         <div className="tabs noprint">{[['clientes', 'Clientes'], ['resultados', 'Resultados'], ['resenas', 'Reseñas'], ['menu', 'Menú y fichas'], ['whatsapp', 'WhatsApp'], ['qr', 'QR de mesas'], ['ajustes', 'Ajustes']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'clientes' && <Clientes slug={slug} d={d} reload={load} say={say} />}
