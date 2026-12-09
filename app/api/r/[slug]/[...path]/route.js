@@ -179,10 +179,10 @@ export async function POST(req, { params }) {
     return json({ ok: true });
   }
 
-  // ---------- Dueño ----------
-  if (!(await hasSession(slug, 'owner'))) return bad('Sin sesión', 401);
-
   if (path === 'canjear') {
+    // Lo puede hacer el mesero en la mesa o el dueño.
+    if (!(await hasSession(slug, 'staff'))) return bad('Sin sesión', 401);
+    if (!rateLimit(req, 'canje', 20)) return bad('Espera un momento', 429);
     const code = clean(b.code, 12).toUpperCase();
     const { data: c } = await db().from('customers').select('*').eq('restaurant_id', r.id).eq('code', code).maybeSingle();
     if (!c) return bad('No existe ese código', 404);
@@ -191,6 +191,9 @@ export async function POST(req, { params }) {
     await db().from('customers').update({ redeemed_at: new Date().toISOString(), visits: c.visits + 1, points: c.points + 50, last_at: new Date().toISOString() }).eq('id', c.id);
     return json({ ok: true, name: c.name });
   }
+
+  // ---------- Dueño ----------
+  if (!(await hasSession(slug, 'owner'))) return bad('Sin sesión', 401);
 
   if (path === 'menu') {
     const items = (b.menu || []).slice(0, 400);

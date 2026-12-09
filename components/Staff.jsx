@@ -9,8 +9,9 @@ export default function Staff({ slug, name, role, mode }) {
   const [err, setErr] = useState('');
   const [setup, setSetup] = useState(false);
   useEffect(() => {
-    api(slug, 'pin-estado').then((p) => { if (!p.ownerSet) { setSetup(true); setOk(false); return; }
-      api(slug, role === 'owner' ? 'dueno' : 'tablero').then(() => setOk(true)).catch(() => setOk(false)); }).catch(() => setOk(false));
+    // Si ya hay sesión (por ejemplo, Vuelve entró desde la consola de administrador), entra directo.
+    api(slug, 'pin-estado').then((p) => api(slug, role === 'owner' ? 'dueno' : 'tablero').then(() => setOk(true))
+      .catch(() => { if (!p.ownerSet) setSetup(true); setOk(false); })).catch(() => setOk(false));
   }, [slug, role]);
   async function configurar(e) {
     e.preventDefault(); setErr('');

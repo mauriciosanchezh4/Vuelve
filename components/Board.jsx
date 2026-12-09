@@ -15,6 +15,8 @@ export default function Board({ slug, mode, onAuthLost, demo }) {
   const [zone, setZone] = useState('');
   const [sound, setSound] = useState(false);
   const [undo, setUndo] = useState(null);
+  const [cj, setCj] = useState('');
+  const [cjMsg, setCjMsg] = useState('');
   const [, tick] = useState(0);
   const seen = useRef(null);
 
@@ -28,6 +30,12 @@ export default function Board({ slug, mode, onAuthLost, demo }) {
   }, [slug, onAuthLost, demo]);
 
   const zset = parseZone(zone);
+  async function canjear(e) {
+    e.preventDefault(); if (!cj.trim()) return;
+    if (demo) { setCjMsg('Listo: el cliente canjeó su regalo (demo)'); setCj(''); return; }
+    try { const r = await api(slug, 'canjear', { code: cj }); setCjMsg(`Listo: ${r.name.split(' ')[0]} canjeó su regalo`); setCj(''); } catch (x) { setCjMsg(x.message); }
+    setTimeout(() => setCjMsg(''), 6000);
+  }
   const inZone = (n) => mode !== 'mesero' || !zset.size || zset.has(n);
   const orders = (data?.orders || []).filter((o) => inZone(o.table_no) && (!mesaF || o.table_no === mesaF));
   const tables = (data?.tables || []).filter((t) => inZone(t.table_no));
@@ -103,6 +111,11 @@ export default function Board({ slug, mode, onAuthLost, demo }) {
             <label className="row small" style={{ marginLeft: 'auto' }}>Mis mesas <input style={{ width: 120 }} value={zone} placeholder="Ej. 1-10" onChange={(e) => { setZone(e.target.value); try { localStorage.setItem(`v_${slug}_zona`, e.target.value); } catch {} }} /></label>
           </div>
         )}
+        {mode === 'mesero' && <form className="row" style={{ marginBottom: 8 }} onSubmit={canjear}>
+          <input style={{ flex: '1 1 160px' }} value={cj} onChange={(e) => setCj(e.target.value.toUpperCase())} placeholder="Código de regalo, ej. MJ-7K2G" aria-label="Código de regalo del cliente" />
+          <button style={{ width: 'auto' }}>Canjear regalo</button>
+          {cjMsg && <span className="small" role="status" style={{ flexBasis: '100%' }}>{cjMsg}</span>}
+        </form>}
         {mode === 'mesero' && <>
           {bills.map((t) => <div key={'b' + t.table_no} className="callrow bill">Mesa {t.table_no} pide la cuenta · {money(t.bill_total)} · {ago(t.bill_at)}<button onClick={() => atender(t.table_no, 'cuenta')}>Entregada</button></div>)}
           {calls.map((t) => <div key={'c' + t.table_no} className="callrow">Mesa {t.table_no} te llama · {ago(t.calling_at)}<button onClick={() => atender(t.table_no, 'llamada')}>Atendido</button></div>)}
