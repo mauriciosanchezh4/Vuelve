@@ -80,9 +80,21 @@ create table if not exists reviews (
   created_at timestamptz not null default now()
 );
 
+create table if not exists questions (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references restaurants(id) on delete cascade,
+  q text not null,
+  answer text default '',
+  matched int not null default 0,
+  unsure boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists questions_recent on questions(restaurant_id, created_at desc);
+
 alter table restaurants enable row level security;
 alter table menu_items enable row level security;
 alter table customers enable row level security;
 alter table orders enable row level security;
 alter table table_state enable row level security;
 alter table reviews enable row level security;
+alter table questions enable row level security;

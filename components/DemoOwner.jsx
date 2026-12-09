@@ -33,7 +33,16 @@ function build(restaurant, menu) {
     const items = Array.from({ length: 1 + Math.floor(r() * 3) }, () => { const m = platos[Math.floor(r() * r() * platos.length)]; return { n: m.n, p: m.p, q: 1 + (r() < 0.25 ? 1 : 0) }; });
     return { created_at: d.toISOString(), items, total: items.reduce((a, it) => a + it.p * it.q, 0), customer_code: r() < 0.55 ? 'x' : null, table_no: 1 + Math.floor(r() * restaurant.tables), prep: 8 + Math.floor(r() * 14) };
   });
-  return { d: { restaurant: { ...restaurant, coupon_days: 14, templates: {} }, customers, reviews, menu }, orders, customers, reviews };
+  const ago = (h) => iso(now - h * 3600e3);
+  const questions = [
+    { q: '¿Qué no pica?', answer: 'Las quesadillas de queso, de papa y de champiñones no pican. Las salsas vienen aparte.', matched: 3, unsure: false, created_at: ago(2) },
+    { q: '¿Tienen estacionamiento?', answer: 'No tengo esa información; confirma con tu mesero, por favor.', matched: 0, unsure: true, created_at: ago(5) },
+    { q: '¿La tinga lleva cerdo?', answer: 'No, la tinga es de pollo deshebrado con jitomate, cebolla y chipotle.', matched: 1, unsure: false, created_at: ago(9) },
+    { q: '¿Aceptan tarjeta?', answer: 'No tengo esa información; pregunta a tu mesero.', matched: 0, unsure: true, created_at: ago(26) },
+    { q: '¿Qué me recomiendas para dos personas?', answer: 'La Comida de la Abuela para compartir y dos aguas de sabor.', matched: 2, unsure: false, created_at: ago(30) },
+    { q: '¿Hay opciones sin gluten?', answer: 'Las quesadillas son de masa de maíz; confirma con tu mesero si hay contacto con harina en la cocina.', matched: 2, unsure: true, created_at: ago(50) },
+  ];
+  return { d: { restaurant: { ...restaurant, coupon_days: 14, templates: {} }, customers, reviews, menu, questions }, orders, customers, reviews };
 }
 
 function report(D, dias) {

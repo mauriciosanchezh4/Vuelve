@@ -28,10 +28,11 @@ export default function Owner({ slug, onAuthLost, demoBase = '' }) {
     <div className="staff owner" style={brandStyle(R.color)}>
       <div className="shead noprint"><h1>{R.name} · Panel</h1><a href={`${demoBase}/${slug}/cocina`}>Cocina</a><a href={`${demoBase}/${slug}/mesero`}>Meseros</a></div>
       <div className="wrap">
-        <div className="tabs noprint">{[['clientes', 'Clientes'], ['resultados', 'Resultados'], ['resenas', 'Reseñas'], ['menu', 'Menú y fichas'], ['whatsapp', 'WhatsApp'], ['qr', 'QR de mesas'], ['ajustes', 'Ajustes']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+        <div className="tabs noprint">{[['clientes', 'Clientes'], ['resultados', 'Resultados'], ['resenas', 'Reseñas'], ['preguntas', 'Preguntas'], ['menu', 'Menú y fichas'], ['whatsapp', 'WhatsApp'], ['qr', 'QR de mesas'], ['ajustes', 'Ajustes']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'clientes' && <Clientes slug={slug} d={d} reload={load} say={say} />}
         {tab === 'resultados' && <Resultados slug={slug} R={R} />}
         {tab === 'resenas' && <Resenas d={d} />}
+        {tab === 'preguntas' && <Preguntas d={d} />}
         {tab === 'menu' && <Menu slug={slug} d={d} reload={load} say={say} />}
         {tab === 'whatsapp' && <WhatsApp slug={slug} d={d} say={say} />}
         {tab === 'qr' && <Qrs slug={slug} R={R} />}
@@ -92,6 +93,19 @@ function Resultados({ slug, R }) {
         <div><h3 className="lbl">Calificaciones</h3><Bars rows={[5, 4, 3, 2, 1].map((n) => [`${n} ★`, x.estrellas[n - 1]])} /></div>
       </div>
     </>)}
+  </>);
+}
+
+function Preguntas({ d }) {
+  const all = d.questions || [];
+  const [f, setF] = useState('duda');
+  const list = f === 'duda' ? all.filter((x) => x.unsure || !x.matched) : all;
+  return (<>
+    <p className="mut" style={{ marginTop: 0 }}>Lo que tus clientes le preguntan al menú. Si algo se repite o el menú no supo contestar, agrégalo a la ficha del platillo o a la información general en Ajustes.</p>
+    <div className="chips"><button className={f === 'duda' ? 'on' : ''} onClick={() => setF('duda')}>Sin respuesta clara · {all.filter((x) => x.unsure || !x.matched).length}</button><button className={f === 'todas' ? 'on' : ''} onClick={() => setF('todas')}>Todas · {all.length}</button></div>
+    {!list.length ? <div className="empty">{all.length ? 'Todas las preguntas recientes tuvieron respuesta.' : 'Todavía no hay preguntas. Aparecen aquí cuando los clientes usan el menú.'}</div> : (
+      <div style={{ display: 'grid', gap: 10 }}>{list.map((x, i) => <div key={i} className="card"><b>“{x.q}”</b> <span className="mut small">{new Date(x.created_at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</span>{x.unsure && <span className="st" style={{ marginLeft: 8 }}>No supo</span>}<p className="mut small" style={{ margin: '6px 0 0' }}>{x.answer}</p></div>)}</div>
+    )}
   </>);
 }
 

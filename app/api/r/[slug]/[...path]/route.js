@@ -46,12 +46,13 @@ export async function GET(req, { params }) {
 
   if (path === 'dueno') {
     if (!(await hasSession(slug, 'owner'))) return bad('Sin sesión', 401);
-    const [{ data: customers }, { data: reviews }, menu] = await Promise.all([
+    const [{ data: customers }, { data: reviews }, menu, qs] = await Promise.all([
       db().from('customers').select('*').eq('restaurant_id', r.id).order('created_at', { ascending: false }).limit(2000),
       db().from('reviews').select('*').eq('restaurant_id', r.id).order('created_at', { ascending: false }).limit(500),
       getMenu(r.id),
+      db().from('questions').select('q,answer,matched,unsure,created_at').eq('restaurant_id', r.id).order('created_at', { ascending: false }).limit(150),
     ]);
-    return json({ restaurant: { ...publicRestaurant(r), templates: r.templates }, customers: customers || [], reviews: reviews || [], menu });
+    return json({ restaurant: { ...publicRestaurant(r), templates: r.templates }, customers: customers || [], reviews: reviews || [], menu, questions: qs?.data || [] });
   }
   if (path === 'reporte') {
     if (!(await hasSession(slug, 'owner'))) return bad('Sin sesión', 401);
@@ -184,10 +185,17 @@ export async function POST(req, { params }) {
     if (!rateLimit(req, 'ask', 12)) return bad('Muchas preguntas seguidas, espera un momento', 429);
     const menu = await getMenu(r.id);
     const cart = Array.isArray(b.cart) ? b.cart.slice(0, 30) : [];
-    if (!process.env.ANTHROPIC_API_KEY) return json(localAnswer(menu, clean(b.q, 500), cart));
-    try {
-      return json(await askMenu({ restaurant: r, menu, question: clean(b.q, 500), history: Array.isArray(b.history) ? b.history : [], cart }));
-    } catch (e) { return json(localAnswer(menu, clean(b.q, 500), cart)); }
+    const q = clean(b.q, 500);
+    let res;
+    if (!process.env.ANTHROPIC_API_KEY) res = localAnswer(menu, q, cart);
+    else {
+      try { res = await askMenu({ restaurant: r, menu, question: q, history: Array.isArray(b.history) ? b.history : [], cart }); }
+      catch (e) { res = localAnswer(menu, q, cart); }
+    }
+    // Registro de preguntas para que el dueño vea qué le falta a sus fichas (si la tabla no existe, se ignora).
+    const duda = /no (lo )?s[eé]|no tengo (esa )?informaci|no aparece|confirm(a|ar|e) con (el|tu|su) mesero|pregunt(a|ar|e) (al|a tu|a su) mesero/i.test(res?.t || '');
+    if (q) await db().from('questions').insert({ restaurant_id: r.id, q, answer: String(res?.t || '').slice(0, 1000), matched: (res?.ids || []).length, unsure: duda }).then(() => {}, () => {});
+    return json(res);
   }
 
   // ---------- Personal (cocina / meseros) ----------
