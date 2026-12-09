@@ -258,9 +258,16 @@ export async function POST(req, { params }) {
     if (b.offer) patch.offer = clean(b.offer, 40);
     if (b.coupon_days) patch.coupon_days = Math.min(90, Math.max(1, Math.round(+b.coupon_days)));
     if (b.google_review_url !== undefined) patch.google_review_url = /^https:\/\//.test(b.google_review_url) ? clean(b.google_review_url, 300) : '';
-    if (b.templates && typeof b.templates === 'object') patch.templates = b.templates;
-    if (b.pin_staff && String(b.pin_staff).length >= 4) patch.pin_staff = hashPin(b.pin_staff);
-    if (b.pin_owner && String(b.pin_owner).length >= 4) patch.pin_owner = hashPin(b.pin_owner);
+    const tpl = { ...(r.templates || {}) };
+    if (b.templates && typeof b.templates === 'object') for (const [k, v] of Object.entries(b.templates)) if (!k.startsWith('_')) tpl[clean(k, 30)] = clean(v, 1000);
+    if (b.aviso && typeof b.aviso === 'object') tpl._aviso = { razon: clean(b.aviso.razon, 120), domicilio: clean(b.aviso.domicilio, 300), contacto: clean(b.aviso.contacto, 120) };
+    if (b.templates || b.aviso) patch.templates = tpl;
+    const okPin = (x) => /^\d{4,8}$/.test(String(x || ''));
+    if (b.pin_staff && !okPin(b.pin_staff)) return bad('El PIN debe tener de 4 a 8 números');
+    if (b.pin_owner && !okPin(b.pin_owner)) return bad('El PIN debe tener de 4 a 8 números');
+    if (b.pin_staff && b.pin_owner && b.pin_staff === b.pin_owner) return bad('Los dos PIN deben ser distintos');
+    if (b.pin_staff) patch.pin_staff = hashPin(b.pin_staff);
+    if (b.pin_owner) patch.pin_owner = hashPin(b.pin_owner);
     await db().from('restaurants').update(patch).eq('id', r.id);
     return json({ ok: true });
   }

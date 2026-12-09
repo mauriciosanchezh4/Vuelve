@@ -224,9 +224,12 @@ function Qrs({ slug, R }) {
 }
 
 function Ajustes({ slug, R, reload, say }) {
+  const av0 = R.templates?._aviso || {};
   const [f, setF] = useState({ name: R.name, info: R.info || '', tables: R.tables, color: R.color, offer: R.offer, coupon_days: R.coupon_days, google_review_url: R.google_review_url || '', pin_staff: '', pin_owner: '' });
+  const [av, setAv] = useState({ razon: av0.razon || '', domicilio: av0.domicilio || '', contacto: av0.contacto || '' });
+  const sa = (k) => (e) => setAv({ ...av, [k]: e.target.value });
   const s = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  async function save() { try { await api(slug, 'ajustes', f); say('Guardado'); setF({ ...f, pin_staff: '', pin_owner: '' }); reload(); } catch (e) { say(e.message); } }
+  async function save() { try { await api(slug, 'ajustes', { ...f, aviso: av }); say('Guardado'); setF({ ...f, pin_staff: '', pin_owner: '' }); reload(); } catch (e) { say(e.message); } }
   return (
     <div className="card" style={{ display: 'grid', gap: 12, maxWidth: 760 }}>
       <div className="grid2">
@@ -238,6 +241,15 @@ function Ajustes({ slug, R, reload, say }) {
       <div><span className="lbl">Color de la marca</span><div className="sw">{PRESETS.map(([n, c]) => <button key={c} title={n} aria-label={n} style={{ background: c }} className={f.color.toLowerCase() === c ? 'on' : ''} onClick={() => setF({ ...f, color: c })} />)}<label className="row small"><input type="color" value={f.color} onChange={s('color')} style={{ width: 44, height: 44, padding: 0, borderRadius: '50%' }} /> Otro</label></div></div>
       <div><label className="lbl">Información general para la IA</label><textarea rows={4} value={f.info} onChange={s('info')} placeholder="Horario, dirección, estacionamiento, reservaciones, pagos…" /></div>
       <div><label className="lbl">Link de reseñas de Google</label><input value={f.google_review_url} onChange={s('google_review_url')} placeholder="https://g.page/r/..." /></div>
+      <fieldset style={{ border: '1px solid var(--rule)', borderRadius: 6, padding: 12, display: 'grid', gap: 10 }}>
+        <legend className="lbl" style={{ padding: '0 6px' }}>Aviso de privacidad (lo ven tus clientes al registrarse)</legend>
+        <div className="grid2">
+          <div><label className="lbl">Nombre o razón social del responsable</label><input value={av.razon} onChange={sa('razon')} placeholder={R.name} /></div>
+          <div><label className="lbl">Correo o teléfono para dudas de datos</label><input value={av.contacto} onChange={sa('contacto')} placeholder="privacidad@turestaurante.mx" /></div>
+        </div>
+        <div><label className="lbl">Domicilio</label><input value={av.domicilio} onChange={sa('domicilio')} placeholder="Calle, número, colonia, ciudad" /></div>
+        <a className="small" href={`/${slug}/privacidad`} target="_blank" rel="noopener">Ver aviso de privacidad</a>
+      </fieldset>
       <div className="grid2">
         <div><label className="lbl">Nuevo PIN del personal</label><input type="password" inputMode="numeric" value={f.pin_staff} onChange={s('pin_staff')} placeholder="Déjalo vacío para no cambiar" /></div>
         <div><label className="lbl">Nuevo PIN del dueño</label><input type="password" inputMode="numeric" value={f.pin_owner} onChange={s('pin_owner')} placeholder="Déjalo vacío para no cambiar" /></div>

@@ -142,7 +142,7 @@ export default function Cliente({ slug, mesa, restaurant: R, menu, demo = false 
               <select name="m" aria-label="Mes"><option value="">Mes</option>{MESES.map((x, i) => <option key={x} value={i + 1}>{x}</option>)}</select>
               <select name="y" aria-label="Año"><option value="">Año</option>{Array.from({ length: 90 }, (_, i) => new Date().getFullYear() - 10 - i).map((y) => <option key={y} value={y}>{y}</option>)}</select>
             </div></div>
-            <label className="chk"><input type="checkbox" name="ok" /> Acepto recibir mensajes de {R.name} por WhatsApp y su aviso de privacidad.</label>
+            <label className="chk"><input type="checkbox" name="ok" /> Acepto recibir mensajes de {R.name} por WhatsApp y su <a href={`/${demo ? 'demo/' : ''}${slug}/privacidad`} target="_blank" rel="noopener">aviso de privacidad</a>.</label>
             <p className="err"></p>
             <button className="pri">Obtener mi código</button>
           </form>
