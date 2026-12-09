@@ -18,7 +18,7 @@ function build(restaurant, menu) {
     const visits = back ? 2 + Math.floor(r() * 3) : 1;
     return {
       id: 'c' + i, name, phone: '81' + String(10000000 + Math.floor(r() * 89999999)).slice(0, 8), code: `${name[0]}${name.split(' ')[1][0]}-${Math.floor(r() * 36 ** 4).toString(36).toUpperCase().padStart(4, '0')}`,
-      birthday: `19${70 + Math.floor(r() * 35)}-${String(1 + Math.floor(r() * 12)).padStart(2, '0')}-${String(1 + Math.floor(r() * 28)).padStart(2, '0')}`,
+      birthday: `${1970 + Math.floor(r() * 35)}-${String(1 + Math.floor(r() * 12)).padStart(2, '0')}-${String(1 + Math.floor(r() * 28)).padStart(2, '0')}`,
       created_at: iso(created), expires_at: iso(created + 14 * day), redeemed_at: redeemed && redeemed < now ? iso(redeemed) : null,
       visits, points: visits * 50 + Math.floor(r() * 80), spent: Math.round((150 + r() * 350) * visits), last_at: iso(redeemed || created),
     };
