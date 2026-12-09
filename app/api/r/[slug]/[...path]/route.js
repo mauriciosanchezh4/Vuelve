@@ -194,7 +194,7 @@ export async function POST(req, { params }) {
     }
     // Registro de preguntas para que el dueño vea qué le falta a sus fichas (si la tabla no existe, se ignora).
     const duda = !!res?.unsure || /no (lo )?s[eé]|no tengo (esa )?informaci|no aparece|confirm(a|ar|e) con (el|tu|su) mesero|pregunt(a|ar|e) (al|a tu|a su) mesero/i.test(res?.t || '');
-    if (q) await db().from('questions').insert({ restaurant_id: r.id, q, answer: String(res?.t || '').slice(0, 1000), matched: (res?.ids || []).length, unsure: duda }).then(() => {}, () => {});
+    if (q && !b.demo) await db().from('questions').insert({ restaurant_id: r.id, q, answer: String(res?.t || '').slice(0, 1000), matched: (res?.ids || []).length, unsure: duda }).then(() => {}, () => {});
     const { unsure, ...out } = res || {};
     return json(out);
   }

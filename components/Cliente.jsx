@@ -1,14 +1,16 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PIC, algName, money, tagsOf, fdate, api, itemOf, brandStyle } from '@/lib/shared';
+import { makeDemoApi } from '@/lib/demoApi';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const EST = { nuevo: ['Recibido', 0], cocinando: ['En cocina', 1], listo: ['Listo, ya va a tu mesa', 2], entregado: ['Entregado', 3] };
 const load = (k, d) => { try { return JSON.parse(sessionStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-export default function Cliente({ slug, mesa, restaurant: R, menu }) {
-  const K = `v_${slug}_${mesa}`;
+export default function Cliente({ slug, mesa, restaurant: R, menu, demo = false }) {
+  const K = `v_${demo ? 'demo_' : ''}${slug}_${mesa}`;
+  const call = useMemo(() => (demo ? makeDemoApi(menu) : api), [demo, menu]);
   const [step, setStep] = useState('oferta'); // oferta | registro | codigo | menu | revisar | pedidos | cuenta | gracias
   const [me, setMe] = useState(null);
   const [cart, setCart] = useState([]);
@@ -39,9 +41,9 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
   useEffect(() => {
     if (!['pedidos', 'cuenta', 'menu', 'revisar'].includes(step)) return;
     let alive = true;
-    const tick = () => api(slug, `mis-pedidos?mesa=${mesa}&ids=${mine.join(',')}`).then((d) => { if (alive) { setOrders(d.orders); setTable(d.table); } }).catch(() => {});
+    const tick = () => call(slug, `mis-pedidos?mesa=${mesa}&ids=${mine.join(',')}`).then((d) => { if (alive) { setOrders(d.orders); setTable(d.table); } }).catch(() => {});
     tick(); const t = setInterval(tick, 5000); return () => { alive = false; clearInterval(t); };
-  }, [step, mine, slug, mesa]);
+  }, [step, mine, slug, mesa, call]);
 
   // Categoría activa al hacer scroll
   useEffect(() => {
@@ -60,7 +62,7 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
     setChat((c) => [...c, { r: 'u', t: q }]); setBusy(true);
     setTimeout(() => chatRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     try {
-      const d = await api(slug, 'preguntar', { q, history: hist, cart: groups.map(([m, n]) => ({ nombre: m.n, cantidad: n, subtotal_mxn: m.p * n })) });
+      const d = await call(slug, 'preguntar', { q, history: hist, cart: groups.map(([m, n]) => ({ nombre: m.n, cantidad: n, subtotal_mxn: m.p * n })) });
       setChat((c) => [...c, { r: 'a', t: d.t, ids: d.ids }]);
     } catch (e) { setChat((c) => [...c, { r: 'a', t: e.message || 'No pude contestar, intenta de nuevo.', ids: [] }]); }
     setBusy(false);
@@ -77,20 +79,20 @@ export default function Cliente({ slug, mesa, restaurant: R, menu }) {
     if (dd && new Date(yy, mm - 1, dd).getMonth() !== mm - 1) return err('Esa fecha no existe.');
     if (!f.get('ok')) return err('Necesitamos tu permiso para mandarte el regalo.');
     const birthday = dd ? `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}` : null;
-    try { const d = await api(slug, 'registro', { name, phone, birthday, consent: true }); setMe(d.customer); setStep('codigo'); window.scrollTo(0, 0); }
+    try { const d = await call(slug, 'registro', { name, phone, birthday, consent: true }); setMe(d.customer); setStep('codigo'); window.scrollTo(0, 0); }
     catch (x) { err(x.message); }
   }
 
   async function confirmar() {
     try {
-      const d = await api(slug, 'pedido', { mesa, items: cart, note, code: me?.code });
+      const d = await call(slug, 'pedido', { mesa, items: cart, note, code: me?.code });
       setMine((m) => [...m, d.id]); setCart([]); setNote(''); setStep('pedidos'); window.scrollTo(0, 0);
     } catch (e) { say(e.message); }
   }
-  async function mesaAccion(action, extra = {}) { try { await api(slug, 'mesa', { mesa, action, ...extra }); setTable((t) => ({ ...(t || {}), calling_at: action === 'llamar' ? new Date().toISOString() : action === 'cancelar' ? null : t?.calling_at, bill_at: action === 'cuenta' ? new Date().toISOString() : t?.bill_at, bill_total: extra.total ?? t?.bill_total })); } catch (e) { say(e.message); } }
+  async function mesaAccion(action, extra = {}) { try { await call(slug, 'mesa', { mesa, action, ...extra }); setTable((t) => ({ ...(t || {}), calling_at: action === 'llamar' ? new Date().toISOString() : action === 'cancelar' ? null : t?.calling_at, bill_at: action === 'cuenta' ? new Date().toISOString() : t?.bill_at, bill_total: extra.total ?? t?.bill_total })); } catch (e) { say(e.message); } }
   async function resena() {
     if (!stars) return say('Elige de 1 a 5 estrellas');
-    try { const d = await api(slug, 'resena', { stars, text: document.getElementById('rv')?.value || '', mesa, code: me?.code }); setGoogle(d.google); setStep('gracias'); } catch (e) { say(e.message); }
+    try { const d = await call(slug, 'resena', { stars, text: document.getElementById('rv')?.value || '', mesa, code: me?.code }); setGoogle(d.google); setStep('gracias'); } catch (e) { say(e.message); }
   }
 
   const calling = !!table?.calling_at;
