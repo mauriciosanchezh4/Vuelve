@@ -187,15 +187,16 @@ export async function POST(req, { params }) {
     const cart = Array.isArray(b.cart) ? b.cart.slice(0, 30) : [];
     const q = clean(b.q, 500);
     let res;
-    if (!process.env.ANTHROPIC_API_KEY) res = localAnswer(menu, q, cart);
+    if (!process.env.ANTHROPIC_API_KEY) res = localAnswer(menu, q, cart, r.info);
     else {
       try { res = await askMenu({ restaurant: r, menu, question: q, history: Array.isArray(b.history) ? b.history : [], cart }); }
-      catch (e) { res = localAnswer(menu, q, cart); }
+      catch (e) { res = localAnswer(menu, q, cart, r.info); }
     }
     // Registro de preguntas para que el dueño vea qué le falta a sus fichas (si la tabla no existe, se ignora).
-    const duda = /no (lo )?s[eé]|no tengo (esa )?informaci|no aparece|confirm(a|ar|e) con (el|tu|su) mesero|pregunt(a|ar|e) (al|a tu|a su) mesero/i.test(res?.t || '');
+    const duda = !!res?.unsure || /no (lo )?s[eé]|no tengo (esa )?informaci|no aparece|confirm(a|ar|e) con (el|tu|su) mesero|pregunt(a|ar|e) (al|a tu|a su) mesero/i.test(res?.t || '');
     if (q) await db().from('questions').insert({ restaurant_id: r.id, q, answer: String(res?.t || '').slice(0, 1000), matched: (res?.ids || []).length, unsure: duda }).then(() => {}, () => {});
-    return json(res);
+    const { unsure, ...out } = res || {};
+    return json(out);
   }
 
   // ---------- Personal (cocina / meseros) ----------
